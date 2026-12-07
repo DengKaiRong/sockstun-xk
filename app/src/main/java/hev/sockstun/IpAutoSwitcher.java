@@ -37,14 +37,38 @@ public class IpAutoSwitcher {
         this.onApplied = r;
     }
 
-    /** 启动定时切换 */
+    /** 记录上次成功切换的时间（只在本 APP 内有效，APP 重启后仍在 SharedPreferences 里） */
+    private static final String RT_PREFS = "xk_runtime";
+    private static final String RT_LAST_SWITCH = "last_switch_ms";
+
+    private long lastSwitchMs() {
+        return ctx.getSharedPreferences(RT_PREFS, Context.MODE_PRIVATE)
+                .getLong(RT_LAST_SWITCH, 0L);
+    }
+
+    private void markSwitched() {
+        ctx.getSharedPreferences(RT_PREFS, Context.MODE_PRIVATE)
+                .edit().putLong(RT_LAST_SWITCH, System.currentTimeMillis()).apply();
+    }
+
+    /**
+     * 启动定时切换（智能调度）
+     * 首次延迟 = 距上次切换的剩余时间：IP 还新鲜就不急着切，过期了才立即切。
+     * 这样冷启动不会白耗一次提取额度。
+     */
     public void start(final int intervalSec, final String apikey, final String sign,
                       final boolean socks5, final String area) {
         stop();
+        long intervalMs = intervalSec * 1000L;
+        long elapsed = System.currentTimeMillis() - lastSwitchMs();
+        long firstDelayMs = intervalMs - elapsed;
+        if (firstDelayMs < 0) firstDelayMs = 0;
+
+        final long initialDelay = firstDelayMs;
         timer = Executors.newSingleThreadScheduledExecutor();
         timer.scheduleAtFixedRate(new Runnable() {
             @Override public void run() { once(apikey, sign, socks5, area); }
-        }, 0, intervalSec, TimeUnit.SECONDS);
+        }, initialDelay, intervalSec, TimeUnit.SECONDS);
     }
 
     public void stop() {
@@ -74,6 +98,9 @@ public class IpAutoSwitcher {
                 // ★ 关键修复：写入 SOCKS 配置，启动隧道时读的就是这个
                 prefs.setSocksAddress(p.ip);
                 prefs.setSocksPort(p.port);
+
+                // 记录切换时间，让下次启动能算出 IP 是否还新鲜（手动/自动切换都记）
+                markSwitched();
 
                 boolean running = TProxyService.isTunnelRunning();
                 boolean hot = false;
