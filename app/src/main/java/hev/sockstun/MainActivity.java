@@ -18,6 +18,11 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
+import com.journeyapps.barcodescanner.ScanResult;
 import java.util.List;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -60,8 +65,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
 	/* 星空代理 API 相关 */
 	private EditText input_apikey, input_sign;
-	private Button btn_fetch, btn_area, btn_auto;
+	private Button btn_fetch, btn_area, btn_auto, btn_scan;
 	private IpAutoSwitcher switcher;
+	/* 扫码结果回调：扫到二维码后自动填入 apikey/sign */
+	private final ActivityResultLauncher<ScanOptions> scanLauncher =
+		registerForActivityResult(new ScanContract(), result -> {
+			if (result == null || result.getContents() == null) return;
+			applyScanResult(result.getContents());
+		});
 	private static final String PREF_XK = "xk";
 	private static final String PREF_KEY = "xk_apikey";
 	private static final String PREF_SIGN = "xk_sign";
@@ -359,6 +370,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 		btn_fetch = (Button) findViewById(R.id.btn_fetch);
 		btn_area = (Button) findViewById(R.id.btn_area);
 		btn_auto = (Button) findViewById(R.id.btn_auto);
+		btn_scan = (Button) findViewById(R.id.btn_scan);
 
 		SharedPreferences sp = getSharedPreferences(PREF_XK, MODE_PRIVATE);
 		input_apikey.setText(sp.getString(PREF_KEY, ""));
@@ -388,6 +400,58 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 				else switcher.stop();
 			}
 		});
+
+		btn_scan.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				ScanOptions options = new ScanOptions();
+				options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+				options.setPrompt("扫描配置二维码，自动填入 apikey 和 sign");
+				options.setBeepEnabled(true);
+				options.setOrientationLocked(false);
+				try {
+					scanLauncher.launch(options);
+				} catch (Exception e) {
+					Toast.makeText(MainActivity.this, "扫码启动失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+				}
+			}
+		});
+	}
+
+	/* 解析扫码内容，支持两种格式：
+	   1) apikey=xxx&sign=yyy
+	   2) xxx|yyy  （用 | 分隔，第一段 apikey，第二段 sign）*/
+	private void applyScanResult(String raw) {
+		if (raw == null) return;
+		String content = raw.trim();
+		String key = null, sign = null;
+		if (content.contains("apikey=")) {
+			// 形如 apikey=XKxxx&sign=XKyyy
+			String[] parts = content.split("&");
+			for (String part : parts) {
+				String[] kv = part.split("=", 2);
+				if (kv.length != 2) continue;
+				if (kv[0].trim().equalsIgnoreCase("apikey")) key = kv[1].trim();
+				else if (kv[0].trim().equalsIgnoreCase("sign")) sign = kv[1].trim();
+			}
+		} else if (content.contains("|")) {
+			String[] parts = content.split("\\|");
+			if (parts.length >= 2) {
+				key = parts[0].trim();
+				sign = parts[1].trim();
+			}
+		} else {
+			Toast.makeText(this, "二维码格式不认识，应为 apikey=xxx&sign=yyy", Toast.LENGTH_LONG).show();
+			return;
+		}
+		if (key == null || key.isEmpty() || sign == null || sign.isEmpty()) {
+			Toast.makeText(this, "二维码里没读到 apikey 或 sign", Toast.LENGTH_LONG).show();
+			return;
+		}
+		input_apikey.setText(key);
+		input_sign.setText(sign);
+		getSharedPreferences(PREF_XK, MODE_PRIVATE).edit()
+				.putString(PREF_KEY, key).putString(PREF_SIGN, sign).apply();
+		Toast.makeText(this, "已填入 apikey 和 sign", Toast.LENGTH_SHORT).show();
 	}
 
 	private void doFetchOnce() {

@@ -227,6 +227,13 @@
 			android:hint="提取密钥 sign"
 			android:inputType="text"/>
 
+		<Button
+			android:id="@+id/btn_scan"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="6dp"
+			android:text="扫码填入 (apikey + sign)"/>
+
 		<LinearLayout
 			android:orientation="horizontal"
 			android:layout_width="match_parent"
