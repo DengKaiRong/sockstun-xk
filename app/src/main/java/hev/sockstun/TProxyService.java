@@ -33,6 +33,27 @@ public class TProxyService extends VpnService {
 	private static native boolean TProxyStopService();
 	private static native boolean TProxyIsRunning();
 	private static native long[] TProxyGetStats();
+	private static native boolean TProxyUpdateServer(String addr, int port);
+
+	/** 隧道是否正在运行 */
+	public static boolean isTunnelRunning() {
+		try {
+			return TProxyIsRunning();
+		} catch (Throwable e) {
+			return false;
+		}
+	}
+
+	/** 无缝切换上游代理地址：新连接走新 IP，隧道不重启 */
+	public static boolean updateUpstream(String ip, int port) {
+		if (ip == null || ip.isEmpty() || port <= 0 || port > 65535)
+			return false;
+		try {
+			return TProxyUpdateServer(ip, port);
+		} catch (Throwable e) {
+			return false;
+		}
+	}
 
 	public static final String ACTION_CONNECT = "hev.sockstun.CONNECT";
 	public static final String ACTION_DISCONNECT = "hev.sockstun.DISCONNECT";

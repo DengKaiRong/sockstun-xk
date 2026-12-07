@@ -23,7 +23,17 @@ jobs:
       - name: Build
         run: |
           sudo apt-get update -y && sudo apt-get install -y wget unzip file git openjdk-17-jdk
+          base64 -d tools/b64/gradle_wrapper_gradle-wrapper_jar.b64 > gradle/wrapper/gradle-wrapper.jar
+          base64 -d tools/b64/debug_keystore.b64 > debug.keystore
+          base64 -d tools/b64/app_src_main_res_mipmap-mdpi_sockstun_png.b64 > app/src/main/res/mipmap-mdpi/sockstun.png
+          base64 -d tools/b64/app_src_main_res_mipmap-hdpi_sockstun_png.b64 > app/src/main/res/mipmap-hdpi/sockstun.png
+          base64 -d tools/b64/app_src_main_res_mipmap-xhdpi_sockstun_png.b64 > app/src/main/res/mipmap-xhdpi/sockstun.png
+          base64 -d tools/b64/app_src_main_res_mipmap-xxhdpi_sockstun_png.b64 > app/src/main/res/mipmap-xxhdpi/sockstun.png
+          base64 -d tools/b64/app_src_main_res_mipmap-xxxhdpi_sockstun_png.b64 > app/src/main/res/mipmap-xxxhdpi/sockstun.png
           git submodule foreach git submodule update --init
+          cd app/src/main/jni/hev-socks5-tunnel
+          git apply "$GITHUB_WORKSPACE/patches/hev-jni-hotswap.patch"
+          cd -
           wget https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
           mkdir sdk
           unzip -d sdk commandlinetools-linux-13114758_latest.zip

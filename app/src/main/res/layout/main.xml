@@ -205,5 +205,53 @@
 				android:layout_weight="1"
 				android:text="@string/control_enable"/>
 		</LinearLayout>
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="12dp"
+			android:text="星空代理 API 设置"
+			android:textStyle="bold"/>
+
+		<EditText
+			android:id="@+id/input_apikey"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:hint="apikey (订单号)"
+			android:inputType="text"/>
+
+		<EditText
+			android:id="@+id/input_sign"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:hint="提取密钥 sign"
+			android:inputType="text"/>
+
+		<LinearLayout
+			android:orientation="horizontal"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp">
+			<Button
+				android:id="@+id/btn_fetch"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:layout_marginEnd="4dp"
+				android:text="换一个IP"/>
+			<Button
+				android:id="@+id/btn_area"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:layout_marginEnd="4dp"
+				android:text="选地区"/>
+			<Button
+				android:id="@+id/btn_auto"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:text="自动:关"/>
+		</LinearLayout>
 	</LinearLayout>
 </ScrollView>

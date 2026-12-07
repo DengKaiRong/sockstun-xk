@@ -18,6 +18,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import java.util.List;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -56,6 +57,16 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 	private Button button_profile_prev;
 	private Button button_profile_next;
 	private TextView textview_profile_name;
+
+	/* 星空代理 API 相关 */
+	private EditText input_apikey, input_sign;
+	private Button btn_fetch, btn_area, btn_auto;
+	private IpAutoSwitcher switcher;
+	private static final String PREF_XK = "xk";
+	private static final String PREF_KEY = "xk_apikey";
+	private static final String PREF_SIGN = "xk_sign";
+	private static final String PREF_AREA = "xk_area";
+	private static final String PREF_AUTO = "xk_auto";
 
 	/* Refresh the control state when the tunnel is toggled elsewhere
 	   (e.g. from the Quick Settings tile) while this screen is visible. */
@@ -102,6 +113,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 		button_profile_next = (Button) findViewById(R.id.profile_next);
 		textview_profile_name = (TextView) findViewById(R.id.profile_name);
 
+		initXkUi();
+
 		button_profile_prev.setOnClickListener(this);
 		button_profile_next.setOnClickListener(this);
 		textview_profile_name.setOnLongClickListener(new View.OnLongClickListener() {
@@ -139,6 +152,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 	protected void onResume() {
 		super.onResume();
 		updateControlState();
+		if (switcher != null && !switcher.isRunning()
+				&& getSharedPreferences(PREF_XK, MODE_PRIVATE)
+					.getBoolean(PREF_AUTO, false)) {
+			startAutoSwitch();
+		}
 	}
 
 	@Override
@@ -331,5 +349,95 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 		prefs.setGlobal(checkbox_global.isChecked());
 		prefs.setUdpInTcp(checkbox_udp_in_tcp.isChecked());
 		prefs.setRemoteDns(checkbox_remote_dns.isChecked());
+	}
+
+	/* ============ 星空代理 API 相关 ============ */
+
+	private void initXkUi() {
+		input_apikey = (EditText) findViewById(R.id.input_apikey);
+		input_sign = (EditText) findViewById(R.id.input_sign);
+		btn_fetch = (Button) findViewById(R.id.btn_fetch);
+		btn_area = (Button) findViewById(R.id.btn_area);
+		btn_auto = (Button) findViewById(R.id.btn_auto);
+
+		SharedPreferences sp = getSharedPreferences(PREF_XK, MODE_PRIVATE);
+		input_apikey.setText(sp.getString(PREF_KEY, ""));
+		input_sign.setText(sp.getString(PREF_SIGN, ""));
+		switcher = new IpAutoSwitcher(this);
+		updateAutoButton(sp.getBoolean(PREF_AUTO, false));
+
+		btn_fetch.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				doFetchOnce();
+			}
+		});
+
+		btn_area.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				showAreaDialog();
+			}
+		});
+
+		btn_auto.setOnClickListener(new View.OnClickListener() {
+			@Override public void onClick(View v) {
+				SharedPreferences sp = getSharedPreferences(PREF_XK, MODE_PRIVATE);
+				boolean on = !sp.getBoolean(PREF_AUTO, false);
+				sp.edit().putBoolean(PREF_AUTO, on).apply();
+				updateAutoButton(on);
+				if (on) startAutoSwitch();
+				else switcher.stop();
+			}
+		});
+	}
+
+	private void doFetchOnce() {
+		String key = input_apikey.getText().toString().trim();
+		String sign = input_sign.getText().toString().trim();
+		if (key.isEmpty() || sign.isEmpty()) {
+			Toast.makeText(this, "请先填写 apikey 和 sign", Toast.LENGTH_SHORT).show();
+			return;
+		}
+		SharedPreferences sp = getSharedPreferences(PREF_XK, MODE_PRIVATE);
+		sp.edit().putString(PREF_KEY, key).putString(PREF_SIGN, sign).apply();
+		String area = sp.getString(PREF_AREA, "");
+		switcher.once(key, sign, true, area);
+	}
+
+	private void startAutoSwitch() {
+		String key = input_apikey.getText().toString().trim();
+		String sign = input_sign.getText().toString().trim();
+		if (key.isEmpty() || sign.isEmpty()) {
+			Toast.makeText(this, "请先填写 apikey 和 sign", Toast.LENGTH_SHORT).show();
+			return;
+		}
+		String area = getSharedPreferences(PREF_XK, MODE_PRIVATE)
+				.getString(PREF_AREA, "");
+		switcher.start(140, key, sign, true, area);
+		Toast.makeText(this, "自动切换已开启（每 140 秒）", Toast.LENGTH_SHORT).show();
+	}
+
+	private void showAreaDialog() {
+		final String[] names = {"全国随机", "北京", "上海", "广东", "浙江", "江苏", "四川"};
+		final String[] codes = {"", "110000", "310000", "440000", "330000", "320000", "510000"};
+		new AlertDialog.Builder(this)
+			.setTitle("选择 IP 地区")
+			.setItems(names, new DialogInterface.OnClickListener() {
+				@Override public void onClick(DialogInterface d, int i) {
+					getSharedPreferences(PREF_XK, MODE_PRIVATE).edit()
+							.putString(PREF_AREA, codes[i]).apply();
+					Toast.makeText(MainActivity.this,
+							"地区已选: " + names[i], Toast.LENGTH_SHORT).show();
+				}
+			}).show();
+	}
+
+	private void updateAutoButton(boolean on) {
+		btn_auto.setText(on ? "自动:开" : "自动:关");
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (switcher != null) switcher.stop();
+		super.onDestroy();
 	}
 }

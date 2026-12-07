@@ -1,0 +1,62 @@
+diff --git a/src/hev-jni.c b/src/hev-jni.c
+index 6639837..17d82c5 100644
+--- a/src/hev-jni.c
++++ b/src/hev-jni.c
+@@ -20,6 +20,8 @@
+ 
+ #include "hev-main.h"
+ 
++#include "hev-config.h"
++
+ #include "hev-jni.h"
+ 
+ /* clang-format off */
+@@ -55,6 +57,8 @@ static jboolean native_start_service (JNIEnv *env, jobject thiz,
+ static jboolean native_stop_service (JNIEnv *env, jobject thiz);
+ static jboolean native_is_running (JNIEnv *env, jobject thiz);
+ static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
++static jboolean native_update_server (JNIEnv *env, jobject thiz, jstring addr,
++                                      jint port);
+ 
+ static JNINativeMethod native_methods[] = {
+     { "TProxyStartService", "(Ljava/lang/String;I)Z",
+@@ -62,6 +66,8 @@ static JNINativeMethod native_methods[] = {
+     { "TProxyStopService", "()Z", (void *)native_stop_service },
+     { "TProxyIsRunning", "()Z", (void *)native_is_running },
+     { "TProxyGetStats", "()[J", (void *)native_get_stats },
++    { "TProxyUpdateServer", "(Ljava/lang/String;I)Z",
++      (void *)native_update_server },
+ };
+ 
+ static void
+@@ -210,4 +216,30 @@ native_get_stats (JNIEnv *env, jobject thiz)
+     return res;
+ }
+ 
++static jboolean
++native_update_server (JNIEnv *env, jobject thiz, jstring addr, jint port)
++{
++    HevConfigServer *srv;
++    const char *str;
++    jboolean result = JNI_FALSE;
++
++    srv = hev_config_get_socks5_server ();
++    if (!srv)
++        goto exit;
++
++    str = (*env)->GetStringUTFChars (env, addr, NULL);
++    if (!str)
++        goto exit;
++
++    strncpy (srv->addr, str, sizeof (srv->addr) - 1);
++    srv->addr[sizeof (srv->addr) - 1] = '\0';
++    srv->port = (unsigned short)port;
++
++    (*env)->ReleaseStringUTFChars (env, addr, str);
++    result = JNI_TRUE;
++
++exit:
++    return result;
++}
++
+ #endif /* ANDROID */
