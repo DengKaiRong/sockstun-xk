@@ -176,7 +176,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
 	@Override
 	protected void onActivityResult(int request, int result, Intent data) {
-		if ((result == RESULT_OK) && prefs.getEnable()) {
+		/* 关键：必须调用 super，否则 registerForActivityResult（扫码）的回调分发不到 */
+		super.onActivityResult(request, result, data);
+		/* 只处理 VPN 授权的请求码 0，避免扫码成功（RESULT_OK）误触发连接 */
+		if (request == 0 && (result == RESULT_OK) && prefs.getEnable()) {
 			Intent intent = new Intent(this, TProxyService.class);
 			startService(intent.setAction(TProxyService.ACTION_CONNECT));
 		}
