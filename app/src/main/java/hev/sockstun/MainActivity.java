@@ -376,7 +376,18 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 		SharedPreferences sp = getSharedPreferences(PREF_XK, MODE_PRIVATE);
 		input_apikey.setText(sp.getString(PREF_KEY, ""));
 		input_sign.setText(sp.getString(PREF_SIGN, ""));
-		switcher = new IpAutoSwitcher(this);
+		switcher = new IpAutoSwitcher(this, prefs);
+		/* 拿到新 IP 后刷新界面上的 SOCKS 地址/端口，让用户看到真实上游 */
+		switcher.setOnApplied(new Runnable() {
+			@Override public void run() {
+				runOnUiThread(new Runnable() {
+					@Override public void run() {
+						edittext_socks_addr.setText(prefs.getSocksAddress());
+						edittext_socks_port.setText(Integer.toString(prefs.getSocksPort()));
+					}
+				});
+			}
+		});
 		updateAutoButton(sp.getBoolean(PREF_AUTO, false));
 
 		btn_fetch.setOnClickListener(new View.OnClickListener() {
